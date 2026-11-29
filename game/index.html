@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Topple Town — build it, break it</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1d2733;
+    font-family: "Trebuchet MS", Verdana, sans-serif; color: #eef3f6; }
+  #app { display: flex; flex-direction: column; height: 100%; }
+  header { background: #232f3d; padding: 8px 12px; display: flex; gap: 14px;
+    align-items: center; flex-wrap: wrap; border-bottom: 3px solid #c9962e; }
+  header h1 { margin: 0; font-size: 22px; letter-spacing: 1px; color: #ffd94d; white-space: nowrap; }
+  header h1 small { color: #9fb4c4; font-size: 12px; letter-spacing: 0; }
+  #toolbar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .tool { background: #31404f; color: #eef3f6; border: 2px solid #4a5d70;
+    border-radius: 8px; padding: 7px 10px; font-size: 13px; cursor: pointer;
+    display: flex; align-items: center; gap: 6px; }
+  .tool:hover { border-color: #ffd94d; }
+  .tool.active { background: #c9962e; border-color: #ffd94d; color: #1d2733; font-weight: bold; }
+  .tool.action { background: #3d2f4f; }
+  .tool.action:hover { border-color: #b07fe8; }
+  .swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; border: 1px solid rgba(0,0,0,.4); }
+  .tool small { opacity: .75; }
+  #levels { display: flex; gap: 6px; }
+  #levels button { background: #2c4636; color: #d9ecd2; border: 2px solid #4a7a58;
+    border-radius: 8px; padding: 7px 10px; font-size: 13px; cursor: pointer; }
+  #levels button.active { background: #58a34c; color: #fff; font-weight: bold; }
+  #stage { position: relative; flex: 1; min-height: 0; }
+  #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+  #hud { position: absolute; top: 10px; right: 12px; background: rgba(29,39,51,.88);
+    border: 2px solid #4a5d70; border-radius: 10px; padding: 8px 12px; font-size: 14px;
+    display: flex; gap: 16px; pointer-events: none; }
+  #hud b { color: #ffd94d; }
+  #level-card { position: absolute; top: 10px; left: 12px; background: rgba(29,39,51,.88);
+    border: 2px solid #4a5d70; border-radius: 10px; padding: 8px 12px; max-width: 340px; pointer-events: none; }
+  #level-card h2 { margin: 0 0 2px; font-size: 16px; color: #ffd94d; }
+  #level-card p { margin: 0; font-size: 12.5px; color: #c7d5df; }
+  #hint { position: absolute; bottom: 10px; left: 12px; background: rgba(29,39,51,.85);
+    border-radius: 8px; padding: 6px 10px; font-size: 13px; pointer-events: none; }
+  #flash { position: absolute; top: 84px; left: 50%; transform: translateX(-50%);
+    background: #c9962e; color: #1d2733; font-weight: bold; padding: 8px 16px;
+    border-radius: 20px; font-size: 15px; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  #flash.show { opacity: 1; }
+  #banner { position: absolute; top: 130px; left: 50%; transform: translateX(-50%);
+    padding: 12px 22px; border-radius: 12px; font-size: 19px; font-weight: bold;
+    opacity: 0; transition: opacity .3s; pointer-events: none; text-align: center; max-width: 80%; }
+  #banner.show { opacity: 1; }
+  #banner.good { background: #2c7a3f; color: #fff; }
+  #banner.bad { background: #8a2f2f; color: #fff; }
+  #title { position: absolute; inset: 0; background: rgba(20,28,38,.82);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 10px; text-align: center; z-index: 5; cursor: pointer; }
+  #title.hidden { display: none; }
+  #title h1 { font-size: 64px; margin: 0; color: #ffd94d; letter-spacing: 3px;
+    text-shadow: 0 4px 0 #7a4d1f, 0 8px 18px rgba(0,0,0,.6); }
+  #title h2 { margin: 0; font-size: 22px; color: #eef3f6; font-weight: normal; }
+  #title p { margin: 4px 0; font-size: 15px; color: #b9cbd8; max-width: 560px; }
+  #title .cards { display: flex; gap: 12px; margin-top: 8px; }
+  #title .card { background: #31404f; border: 2px solid #4a5d70; border-radius: 10px;
+    padding: 10px 14px; width: 170px; font-size: 13px; color: #dbe7ee; }
+  #title .card b { color: #ffd94d; display: block; margin-bottom: 4px; font-size: 14px; }
+  #start-btn { margin-top: 10px; background: #c9962e; color: #1d2733; border: none;
+    border-radius: 10px; padding: 13px 34px; font-size: 19px; font-weight: bold; cursor: pointer; }
+  #start-btn:hover { background: #ffd94d; }
+  #keys { font-size: 12.5px; color: #8ba0b0; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>TOPPLE TOWN <small>build it, break it</small></h1>
+    <div id="toolbar" role="toolbar" aria-label="Build tools"></div>
+    <div id="levels" role="group" aria-label="Levels"></div>
+  </header>
+  <div id="stage">
+    <canvas id="game" width="1280" height="720"
+      aria-label="Topple Town: a 2D physics sandbox. Build structures from beams, balls, ropes and springs, then test them."></canvas>
+    <div id="level-card"><h2 id="level-name">Free Build</h2><p id="level-goal"></p></div>
+    <div id="hud">
+      <span>Height <b id="hud-height">0 px</b></span>
+      <span>Parts <b id="hud-parts">0 / ∞ pts</b></span>
+      <span>Score <b id="hud-score">0</b></span>
+    </div>
+    <div id="hint">Drag to draw a wood beam</div>
+    <div id="flash"></div>
+    <div id="banner"></div>
+    <div id="title">
+      <h1>TOPPLE TOWN</h1>
+      <h2>Build it. Break it. Build it better.</h2>
+      <p>A physics sandbox: stack wood, steel and stone, string ropes, wind springs —
+      then send a cart across your bridge, reach for the star, or survive the quake.</p>
+      <div class="cards">
+        <div class="card"><b>Bridge the Gap</b>Get the cart across the river on a bridge you built.</div>
+        <div class="card"><b>Touch the Star</b>Stack a tower tall enough to reach the star.</div>
+        <div class="card"><b>Quake Test</b>Build 220&nbsp;px tall, then survive the earthquake.</div>
+      </div>
+      <button id="start-btn">Start building</button>
+      <p id="keys">Mouse: drag to build &nbsp;·&nbsp; 1–7 tools &nbsp;·&nbsp; R rotate beam &nbsp;·&nbsp; G gravity &nbsp;·&nbsp; Q quake &nbsp;·&nbsp; Space pause</p>
+    </div>
+  </div>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
